@@ -8,7 +8,8 @@ const router = express.Router();
 router.get('/', authenticate, async (req, res) => {
   try {
     const result = await pool.query(
-      'SELECT id, name, phone, credit_limit, current_balance, created_at FROM customers ORDER BY current_balance DESC, name ASC'
+      'SELECT id, name, phone, credit_limit, current_balance, created_at FROM customers WHERE shop_id = $1 ORDER BY current_balance DESC, name ASC',
+      [req.user.shop_id]
     );
     return res.json(result.rows);
   } catch (error) {
@@ -31,10 +32,10 @@ router.post('/', authenticate, async (req, res) => {
     }
 
     const result = await pool.query(
-      `INSERT INTO customers (name, phone, credit_limit)
-       VALUES ($1, $2, $3)
+      `INSERT INTO customers (shop_id, name, phone, credit_limit)
+       VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [name.trim(), phone.trim(), Number(credit_limit).toFixed(2)]
+      [req.user.shop_id, name.trim(), phone.trim(), Number(credit_limit).toFixed(2)]
     );
 
     return res.status(201).json(result.rows[0]);
@@ -53,8 +54,8 @@ router.get('/:id/ledger', authenticate, async (req, res) => {
     const { id } = req.params;
 
     const customerResult = await pool.query(
-      'SELECT id, name, phone, credit_limit, current_balance FROM customers WHERE id = $1',
-      [id]
+      'SELECT id, name, phone, credit_limit, current_balance FROM customers WHERE id = $1 AND shop_id = $2',
+      [id, req.user.shop_id]
     );
 
     if (customerResult.rows.length === 0) {
@@ -112,10 +113,10 @@ router.post('/:id/repay', authenticate, async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // Lock the customer row so concurrent repayments cannot double-deduct
+    // Lock the customer row (scoped to shop) so concurrent repayments cannot double-deduct
     const customerRes = await client.query(
-      'SELECT id, name, current_balance FROM customers WHERE id = $1 FOR UPDATE',
-      [id]
+      'SELECT id, name, current_balance FROM customers WHERE id = $1 AND shop_id = $2 FOR UPDATE',
+      [id, req.user.shop_id]
     );
 
     if (customerRes.rows.length === 0) {

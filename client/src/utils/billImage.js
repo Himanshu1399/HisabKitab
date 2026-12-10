@@ -2,7 +2,7 @@
  * Renders a formatted bill receipt onto an offscreen HTML5 Canvas
  * and returns a PNG Blob (avoids external libraries & Tailwind CSS parsing issues).
  */
-export async function generateBillPngBlob(bill) {
+export async function generateBillPngBlob(bill, shop = null) {
   const width = 640;
   const rowHeight = 32;
   const height = 340 + bill.items.length * rowHeight;
@@ -18,12 +18,15 @@ export async function generateBillPngBlob(bill) {
 
   // Header
   ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 26px system-ui, sans-serif';
-  ctx.fillText('HisabKitab', 32, 46);
+  ctx.font = 'bold 24px system-ui, sans-serif';
+  ctx.fillText(shop?.shop_name || 'HisabKitab', 32, 46);
 
   ctx.fillStyle = '#64748b';
-  ctx.font = '13px system-ui, sans-serif';
-  ctx.fillText('Retail & Wholesale Cash Memo', 32, 68);
+  ctx.font = '12px system-ui, sans-serif';
+  const subHeader = [shop?.shop_address, shop?.shop_phone ? `Ph: ${shop.shop_phone}` : '']
+    .filter(Boolean)
+    .join(' · ');
+  ctx.fillText(subHeader || 'Retail & Wholesale Cash Memo', 32, 68);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#0f172a';

@@ -22,8 +22,10 @@ router.get('/', authenticate, async (req, res) => {
        FROM sales s
        LEFT JOIN customers c ON s.customer_id = c.id
        JOIN users u ON s.staff_id = u.id
+       WHERE s.shop_id = $1
        ORDER BY s.created_at DESC, s.id DESC
-       LIMIT 50`
+       LIMIT 50`,
+      [req.user.shop_id]
     );
     return res.json(result.rows);
   } catch (error) {
@@ -51,8 +53,8 @@ router.get('/:id', authenticate, async (req, res) => {
        FROM sales s
        LEFT JOIN customers c ON s.customer_id = c.id
        JOIN users u ON s.staff_id = u.id
-       WHERE s.id = $1`,
-      [id]
+       WHERE s.id = $1 AND s.shop_id = $2`,
+      [id, req.user.shop_id]
     );
 
     if (saleRes.rows.length === 0) {
@@ -127,8 +129,8 @@ router.post('/', authenticate, async (req, res) => {
     // 1. Lock each product row (FOR UPDATE) and verify stock
     for (const item of sortedItems) {
       const prodRes = await client.query(
-        'SELECT id, name, cost_price, selling_price, stock_qty FROM products WHERE id = $1 FOR UPDATE',
-        [item.product_id]
+        'SELECT id, name, cost_price, selling_price, stock_qty FROM products WHERE id = $1 AND shop_id = $2 FOR UPDATE',
+        [item.product_id, req.user.shop_id]
       );
 
       if (prodRes.rows.length === 0) {
@@ -175,8 +177,8 @@ router.post('/', authenticate, async (req, res) => {
       }
 
       const custRes = await client.query(
-        'SELECT id, name, credit_limit, current_balance FROM customers WHERE id = $1 FOR UPDATE',
-        [customer_id]
+        'SELECT id, name, credit_limit, current_balance FROM customers WHERE id = $1 AND shop_id = $2 FOR UPDATE',
+        [customer_id, req.user.shop_id]
       );
 
       if (custRes.rows.length === 0) {
@@ -203,10 +205,10 @@ router.post('/', authenticate, async (req, res) => {
 
     // 3. Insert sales header
     const saleRes = await client.query(
-      `INSERT INTO sales (customer_id, staff_id, total_amount, amount_paid, payment_mode)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO sales (shop_id, customer_id, staff_id, total_amount, amount_paid, payment_mode)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [customer_id || null, req.user.id, totalStr, paidStr, payment_mode]
+      [req.user.shop_id, customer_id || null, req.user.id, totalStr, paidStr, payment_mode]
     );
     const sale = saleRes.rows[0];
 

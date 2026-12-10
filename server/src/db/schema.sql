@@ -1,8 +1,17 @@
--- HisabKitab PostgreSQL Schema
+-- HisabKitab PostgreSQL Schema (Multi-Tenant Shop Architecture)
 -- All financial/currency columns strictly use NUMERIC(12, 2) (never FLOAT).
+
+CREATE TABLE IF NOT EXISTS shops (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(160) NOT NULL,
+  phone VARCHAR(20),
+  address TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
+  shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
   name VARCHAR(120) NOT NULL,
   email VARCHAR(255) NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
@@ -13,27 +22,32 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS products (
   id SERIAL PRIMARY KEY,
-  sku VARCHAR(64) NOT NULL UNIQUE,
+  shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  sku VARCHAR(64) NOT NULL,
   name VARCHAR(200) NOT NULL,
   category VARCHAR(100) NOT NULL,
   cost_price NUMERIC(12, 2) NOT NULL CHECK (cost_price >= 0),
   selling_price NUMERIC(12, 2) NOT NULL CHECK (selling_price >= 0),
   stock_qty INTEGER NOT NULL DEFAULT 0 CHECK (stock_qty >= 0),
   reorder_level INTEGER NOT NULL DEFAULT 5 CHECK (reorder_level >= 0),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (shop_id, sku)
 );
 
 CREATE TABLE IF NOT EXISTS customers (
   id SERIAL PRIMARY KEY,
+  shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
   name VARCHAR(120) NOT NULL,
-  phone VARCHAR(20) NOT NULL UNIQUE,
+  phone VARCHAR(20) NOT NULL,
   credit_limit NUMERIC(12, 2) NOT NULL DEFAULT 0.00 CHECK (credit_limit >= 0),
   current_balance NUMERIC(12, 2) NOT NULL DEFAULT 0.00 CHECK (current_balance >= 0),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (shop_id, phone)
 );
 
 CREATE TABLE IF NOT EXISTS sales (
   id SERIAL PRIMARY KEY,
+  shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
   customer_id INTEGER REFERENCES customers(id) ON DELETE RESTRICT,
   staff_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   total_amount NUMERIC(12, 2) NOT NULL CHECK (total_amount >= 0),
@@ -63,7 +77,11 @@ CREATE TABLE IF NOT EXISTS credit_ledger (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Indexes for fast joins, analytics, and ledger lookups
+-- Indexes for fast joins, multi-tenant scoping, analytics, and ledger lookups
+CREATE INDEX IF NOT EXISTS idx_users_shop_id ON users(shop_id);
+CREATE INDEX IF NOT EXISTS idx_products_shop_id ON products(shop_id);
+CREATE INDEX IF NOT EXISTS idx_customers_shop_id ON customers(shop_id);
+CREATE INDEX IF NOT EXISTS idx_sales_shop_id ON sales(shop_id);
 CREATE INDEX IF NOT EXISTS idx_sales_customer_id ON sales(customer_id);
 CREATE INDEX IF NOT EXISTS idx_sales_staff_id ON sales(staff_id);
 CREATE INDEX IF NOT EXISTS idx_sales_created_at ON sales(created_at);

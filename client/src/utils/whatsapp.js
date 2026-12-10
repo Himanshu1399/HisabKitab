@@ -2,11 +2,11 @@
  * Builds a WhatsApp deep link (wa.me) pre-filled with a polite udhaar reminder
  * and the latest unpaid bill summary when available.
  */
-export function buildWhatsAppReminderUrl(customer, bill = null) {
+export function buildWhatsAppReminderUrl(customer, bill = null, shopName = 'HisabKitab') {
   const digits = String(customer.phone || '').replace(/\D/g, '');
   const phoneWithCountry = digits.length === 10 ? `91${digits}` : digits;
 
-  let text = `Hello ${customer.name}, friendly reminder from HisabKitab: your pending credit (udhaar) balance is ₹${customer.current_balance}.`;
+  let text = `Hello ${customer.name}, friendly reminder from ${shopName}: your pending credit (udhaar) balance is ₹${customer.current_balance}.`;
 
   if (bill?.sale_id) {
     text += `\n\nLatest Bill #${bill.sale_id}: Total ₹${bill.total_amount}, Paid ₹${bill.amount_paid}`;

@@ -18,7 +18,7 @@ export default function Layout({ activeTab, setActiveTab, children }) {
     { id: 'inventory', label: 'Inventory', icon: Package, ownerOnly: false },
     { id: 'ledger', label: 'Credit Ledger', icon: BookOpen, ownerOnly: false },
     { id: 'analytics', label: 'Analytics', icon: BarChart3, ownerOnly: true },
-    { id: 'users', label: 'Staff & Users', icon: Users, ownerOnly: true },
+    { id: 'users', label: 'Shop & Team', icon: Users, ownerOnly: true },
   ].filter((item) => !item.ownerOnly || isOwner);
 
   return (
@@ -30,9 +30,11 @@ export default function Layout({ activeTab, setActiveTab, children }) {
             <div className="p-2 rounded-lg bg-emerald-500/15 text-emerald-400">
               <Store className="w-5 h-5" />
             </div>
-            <div>
-              <h1 className="font-bold text-base leading-tight">HisabKitab</h1>
-              <span className="text-[11px] text-slate-400">Retail &amp; Credit Platform</span>
+            <div className="min-w-0">
+              <h1 className="font-bold text-base leading-tight truncate">
+                {user?.shop_name || 'HisabKitab'}
+              </h1>
+              <span className="text-[11px] text-slate-400">Powered by HisabKitab</span>
             </div>
           </div>
 

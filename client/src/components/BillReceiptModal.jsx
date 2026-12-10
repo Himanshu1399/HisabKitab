@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Download, Printer, Share2, X } from 'lucide-react';
 import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { generateBillPngBlob } from '../utils/billImage';
 
 export default function BillReceiptModal({ saleId, onClose }) {
+  const { user } = useAuth();
   const [bill, setBill] = useState(null);
   const [error, setError] = useState('');
 
@@ -26,7 +28,7 @@ export default function BillReceiptModal({ saleId, onClose }) {
 
   async function handleDownloadPng() {
     if (!bill) return;
-    const blob = await generateBillPngBlob(bill);
+    const blob = await generateBillPngBlob(bill, user);
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -37,7 +39,7 @@ export default function BillReceiptModal({ saleId, onClose }) {
 
   async function handleShareImage() {
     if (!bill) return;
-    const blob = await generateBillPngBlob(bill);
+    const blob = await generateBillPngBlob(bill, user);
     const file = new File([blob], `HisabKitab-Bill-${bill.id}.png`, { type: 'image/png' });
 
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -109,8 +111,15 @@ export default function BillReceiptModal({ saleId, onClose }) {
             <>
               <div className="flex justify-between items-start border-b border-slate-200 pb-4">
                 <div>
-                  <h2 className="text-xl font-bold tracking-tight text-slate-900">HisabKitab</h2>
-                  <p className="text-xs text-slate-500">Retail &amp; Wholesale Cash Memo</p>
+                  <h2 className="text-xl font-bold tracking-tight text-slate-900">
+                    {user?.shop_name || 'HisabKitab'}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {user?.shop_address || 'Retail & Wholesale Cash Memo'}
+                  </p>
+                  {user?.shop_phone && (
+                    <p className="text-[11px] text-slate-500">Ph: {user.shop_phone}</p>
+                  )}
                 </div>
                 <div className="text-right text-xs">
                   <p className="font-bold text-slate-900 text-sm">Bill #{bill.id}</p>

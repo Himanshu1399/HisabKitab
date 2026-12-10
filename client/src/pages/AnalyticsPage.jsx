@@ -11,9 +11,11 @@ import {
 } from 'recharts';
 import { AlertTriangle, ArchiveX, IndianRupee, MessageCircle, TrendingUp } from 'lucide-react';
 import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { buildWhatsAppReminderUrl } from '../utils/whatsapp';
 
 export default function AnalyticsPage() {
+  const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
@@ -132,7 +134,7 @@ export default function AnalyticsPage() {
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-amber-400">₹{d.current_balance}</span>
                     <a
-                      href={buildWhatsAppReminderUrl(d, d.sale_id ? d : null)}
+                      href={buildWhatsAppReminderUrl(d, d.sale_id ? d : null, user?.shop_name)}
                       target="_blank"
                       rel="noopener noreferrer"
                       title="Send WhatsApp reminder with bill"

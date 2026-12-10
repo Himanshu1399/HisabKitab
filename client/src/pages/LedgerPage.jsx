@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, MessageCircle, Plus, Printer } from 'lucide-react';
 import api from '../api/client';
 import BillReceiptModal from '../components/BillReceiptModal';
+import { useAuth } from '../context/AuthContext';
 import { buildWhatsAppReminderUrl } from '../utils/whatsapp';
 
 export default function LedgerPage() {
+  const { user } = useAuth();
   const [customers, setCustomers] = useState([]);
   const [selected, setSelected] = useState(null);
   const [ledger, setLedger] = useState([]);
@@ -190,7 +192,7 @@ export default function LedgerPage() {
                   </div>
                   {Number(selected.current_balance) > 0 && (
                     <a
-                      href={buildWhatsAppReminderUrl(selected, latestBill)}
+                      href={buildWhatsAppReminderUrl(selected, latestBill, user?.shop_name)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/40 hover:bg-emerald-600/30 px-3 py-1.5 text-xs font-medium text-emerald-300 transition"

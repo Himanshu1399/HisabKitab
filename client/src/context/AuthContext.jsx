@@ -31,13 +31,25 @@ export function AuthProvider({ children }) {
     return res.data.user;
   }
 
+  async function registerShop(shopData) {
+    const res = await api.post('/auth/register-shop', shopData);
+    localStorage.setItem('hisabkitab_token', res.data.token);
+    setUser(res.data.user);
+    return res.data.user;
+  }
+
+  function updateSession(token, updatedUser) {
+    localStorage.setItem('hisabkitab_token', token);
+    setUser(updatedUser);
+  }
+
   function logout() {
     localStorage.removeItem('hisabkitab_token');
     setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, registerShop, updateSession, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -12,7 +12,10 @@ router.get('/', authenticate, async (req, res) => {
       ? 'id, sku, name, category, cost_price, selling_price, stock_qty, reorder_level, created_at'
       : 'id, sku, name, category, selling_price, stock_qty, reorder_level, created_at';
 
-    const result = await pool.query(`SELECT ${columns} FROM products ORDER BY id ASC`);
+    const result = await pool.query(
+      `SELECT ${columns} FROM products WHERE shop_id = $1 ORDER BY id ASC`,
+      [req.user.shop_id]
+    );
     return res.json(result.rows);
   } catch (error) {
     console.error('Get products error:', error);
@@ -34,10 +37,11 @@ router.post('/', authenticate, authorize('OWNER'), async (req, res) => {
     }
 
     const result = await pool.query(
-      `INSERT INTO products (sku, name, category, cost_price, selling_price, stock_qty, reorder_level)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO products (shop_id, sku, name, category, cost_price, selling_price, stock_qty, reorder_level)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
       [
+        req.user.shop_id,
         sku.trim().toUpperCase(),
         name.trim(),
         category.trim(),
@@ -81,7 +85,7 @@ router.put('/:id', authenticate, authorize('OWNER'), async (req, res) => {
            selling_price = $5,
            stock_qty = $6,
            reorder_level = $7
-       WHERE id = $8
+       WHERE id = $8 AND shop_id = $9
        RETURNING *`,
       [
         sku.trim().toUpperCase(),
@@ -92,6 +96,7 @@ router.put('/:id', authenticate, authorize('OWNER'), async (req, res) => {
         parseInt(stock_qty, 10),
         parseInt(reorder_level, 10),
         id,
+        req.user.shop_id,
       ]
     );
 
@@ -113,7 +118,10 @@ router.put('/:id', authenticate, authorize('OWNER'), async (req, res) => {
 router.delete('/:id', authenticate, authorize('OWNER'), async (req, res) => {
   try {
     const { id } = req.params;
-    const result = await pool.query('DELETE FROM products WHERE id = $1 RETURNING id', [id]);
+    const result = await pool.query(
+      'DELETE FROM products WHERE id = $1 AND shop_id = $2 RETURNING id',
+      [id, req.user.shop_id]
+    );
 
     if (result.rows.length === 0) {
       return res.status(404).json({ message: 'Product not found' });

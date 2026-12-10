@@ -1,16 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Pencil, Trash2, UserCheck, UserPlus, UserX } from 'lucide-react';
+import { AlertTriangle, Pencil, Store, Trash2, UserCheck, UserPlus, UserX } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 const EMPTY_FORM = { name: '', email: '', password: '', role: 'STAFF' };
 
 export default function UsersPage() {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, updateSession, logout } = useAuth();
+  const isDemoShop = currentUser?.shop_id === 1;
   const [users, setUsers] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState(null);
+
+  const [shopForm, setShopForm] = useState({
+    shop_name: currentUser?.shop_name || '',
+    shop_phone: currentUser?.shop_phone || '',
+    shop_address: currentUser?.shop_address || '',
+  });
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletingShop, setDeletingShop] = useState(false);
 
   async function loadUsers() {
     try {
@@ -81,12 +90,45 @@ export default function UsersPage() {
     }
   }
 
+  async function handleSaveShop(e) {
+    e.preventDefault();
+    setMessage(null);
+    try {
+      const res = await api.put('/auth/shop', shopForm);
+      updateSession(res.data.token, res.data.user);
+      setMessage({ type: 'success', text: 'Shop details updated!' });
+    } catch (err) {
+      setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to update shop' });
+    }
+  }
+
+  async function handleDeleteShop(e) {
+    e.preventDefault();
+    setMessage(null);
+    setDeletingShop(true);
+    try {
+      await api.delete('/auth/shop', { data: { password: deletePassword } });
+      logout();
+    } catch (err) {
+      setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to delete shop' });
+      setDeletingShop(false);
+    }
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold">Staff &amp; User Management</h2>
-        <p className="text-xs text-slate-400">Owner-only access to create, edit, and remove team logins</p>
+        <h2 className="text-xl font-bold">Shop Settings &amp; Team</h2>
+        <p className="text-xs text-slate-400">
+          Owner-only access to manage store profile, team logins, or close your shop account
+        </p>
       </div>
+
+      {isDemoShop && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          <strong>Demo Mode (Read-Only):</strong> Team members and shop settings are locked in the shared Demo Store so demo logins stay intact. Register your own shop to add staff or manage shop settings.
+        </div>
+      )}
 
       {message && (
         <div
@@ -143,7 +185,8 @@ export default function UsersPage() {
           <div className="flex gap-2">
             <button
               type="submit"
-              className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 py-2 text-sm font-semibold text-white cursor-pointer"
+              disabled={isDemoShop}
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 py-2 text-sm font-semibold text-white cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               {editingId ? 'Update' : 'Add User'}
@@ -206,7 +249,7 @@ export default function UsersPage() {
                 <td className="p-3.5 text-right space-x-2">
                   <button
                     type="button"
-                    disabled={u.id === currentUser?.id}
+                    disabled={isDemoShop || u.id === currentUser?.id}
                     onClick={() => handleToggleStatus(u)}
                     title={u.is_active ? 'Deactivate user' : 'Reactivate user'}
                     className="p-1.5 rounded hover:bg-slate-800 text-amber-400 disabled:opacity-30 cursor-pointer"
@@ -219,15 +262,16 @@ export default function UsersPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={isDemoShop}
                     onClick={() => startEdit(u)}
                     title="Edit user"
-                    className="p-1.5 rounded hover:bg-slate-800 text-sky-400 cursor-pointer"
+                    className="p-1.5 rounded hover:bg-slate-800 text-sky-400 disabled:opacity-30 cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
-                    disabled={u.id === currentUser?.id}
+                    disabled={isDemoShop || u.id === currentUser?.id}
                     onClick={() => handleDelete(u.id)}
                     title={u.id === currentUser?.id ? 'Cannot delete yourself' : 'Delete user'}
                     className="p-1.5 rounded hover:bg-slate-800 text-rose-400 disabled:opacity-30 cursor-pointer"
@@ -240,6 +284,80 @@ export default function UsersPage() {
           </tbody>
         </table>
       </div>
+
+      {/* Shop Profile */}
+      <form
+        onSubmit={handleSaveShop}
+        className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3"
+      >
+        <div className="flex items-center gap-2">
+          <Store className="w-4 h-4 text-emerald-400" />
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            Shop Details (Shown on Bills &amp; WhatsApp Reminders)
+          </h3>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input
+            required
+            placeholder="Shop Name"
+            value={shopForm.shop_name}
+            onChange={(e) => setShopForm({ ...shopForm, shop_name: e.target.value })}
+            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+          />
+          <input
+            placeholder="Shop Phone"
+            value={shopForm.shop_phone}
+            onChange={(e) => setShopForm({ ...shopForm, shop_phone: e.target.value })}
+            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+          />
+          <input
+            placeholder="Shop Address"
+            value={shopForm.shop_address}
+            onChange={(e) => setShopForm({ ...shopForm, shop_address: e.target.value })}
+            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={isDemoShop}
+            className="rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 py-2 text-sm font-semibold text-white cursor-pointer"
+          >
+            Save Shop Details
+          </button>
+        </div>
+      </form>
+
+      {/* Danger Zone: Delete Shop */}
+      <form
+        onSubmit={handleDeleteShop}
+        className="rounded-2xl border border-rose-500/40 bg-rose-500/5 p-5 space-y-3"
+      >
+        <div className="flex items-center gap-2 text-rose-400">
+          <AlertTriangle className="w-4 h-4" />
+          <h3 className="text-xs font-semibold uppercase tracking-wider">
+            Danger Zone — Delete Shop &amp; Owner Account
+          </h3>
+        </div>
+        <p className="text-xs text-slate-400">
+          Permanently deletes your shop, all team logins, products, customers, bills, and credit ledger records. This cannot be undone.
+        </p>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <input
+            required
+            type="password"
+            placeholder="Enter your owner password to confirm"
+            value={deletePassword}
+            onChange={(e) => setDeletePassword(e.target.value)}
+            className="sm:w-72 rounded-lg border border-rose-500/40 bg-slate-950 px-3 py-2 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={isDemoShop || deletingShop}
+            className="rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-40 px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+          >
+            {deletingShop ? 'Deleting Shop...' : 'Permanently Delete Shop'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
