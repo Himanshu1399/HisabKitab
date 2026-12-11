@@ -6,6 +6,8 @@ const router = express.Router();
 
 const VALID_MODES = ['CASH', 'UPI', 'CREDIT', 'SPLIT'];
 
+
+
 // GET /api/sales - Recent 50 sales
 router.get('/', authenticate, async (req, res) => {
   try {
@@ -118,11 +120,25 @@ router.post('/', authenticate, async (req, res) => {
     .map(([product_id, quantity]) => ({ product_id, quantity }))
     .sort((a, b) => a.product_id - b.product_id);
 
+  if (customer_id !== null && !Number.isInteger(Number(customer_id))) {
+    return res.status(400).json({ message: 'Invalid customer_id' });
+  }
+
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
-
+    // Tenant isolation: any supplied customer must belong to the caller's shop
+    if (customer_id) {
+      const ownCustomer = await client.query(
+        'SELECT 1 FROM customers WHERE id = $1 AND shop_id = $2',
+        [customer_id, req.user.shop_id]
+      );
+      if (ownCustomer.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ message: 'Selected customer not found' });
+      }
+    }
     let totalPaise = 0;
     const lockedItems = [];
 
