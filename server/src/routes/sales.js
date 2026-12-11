@@ -173,10 +173,34 @@ router.post('/', authenticate, async (req, res) => {
       });
     }
 
+    // Payment-mode consistency: the server is the source of truth, not the client
+    const rupees = (p) => (p / 100).toFixed(2);
+
     if (paidPaise > totalPaise) {
       await client.query('ROLLBACK');
       return res.status(400).json({
-        message: `Amount paid (₹${(paidPaise / 100).toFixed(2)}) cannot exceed total bill (₹${(totalPaise / 100).toFixed(2)})`,
+        message: `Amount paid (₹${rupees(paidPaise)}) cannot exceed total bill (₹${rupees(totalPaise)})`,
+      });
+    }
+
+    if ((payment_mode === 'CASH' || payment_mode === 'UPI') && paidPaise !== totalPaise) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        message: `${payment_mode} bills must be paid in full (₹${rupees(totalPaise)}). Use SPLIT or CREDIT for udhaar.`,
+      });
+    }
+
+    if (payment_mode === 'CREDIT' && paidPaise !== 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        message: 'CREDIT bills cannot have an amount paid. Use SPLIT for partial payments.',
+      });
+    }
+
+    if (payment_mode === 'SPLIT' && (paidPaise <= 0 || paidPaise >= totalPaise)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        message: 'SPLIT bills need a partial payment greater than 0 and less than the total.',
       });
     }
 
